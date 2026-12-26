@@ -1,3 +1,4 @@
+import { removeTempPath } from '../temp'
 import { OnecTool } from './onecTool'
 import * as core from '@actions/core'
 import { logger } from '../onegetjs/logger'
@@ -29,7 +30,7 @@ export class EDT extends OnecTool {
         osName: onegetPlatform,
         offline: true
       },
-      `/tmp/${this.INSTALLER_CACHE_PRIMARY_KEY}`,
+      this.getInstallersPath(),
       true,
       this.downloadTimeout
     )
@@ -45,16 +46,15 @@ export class EDT extends OnecTool {
     }
 
     if (this.isWindows()) {
-      const pattern = `/tmp/${this.INSTALLER_CACHE_PRIMARY_KEY}/**/1c_edt_distr_offline*.zip`
+      const pattern = `${this.getInstallersPath()}/**/1c_edt_distr_offline*.zip`
       logger.info(pattern)
       const file = await findFirstFile(pattern)
       if (file) {
-        await tc.extractZip(file)
+        await tc.extractZip(file, `${this.getInstallersPath()}/edt`)
+        await removeTempPath(file)
       }
     }
-    const patterns = [
-      `/tmp/${this.INSTALLER_CACHE_PRIMARY_KEY}/**/${installerPattern}`
-    ]
+    const patterns = [`${this.getInstallersPath()}/**/${installerPattern}`]
     const files = await findFiles(patterns.join('\n'))
 
     logger.info(`finded ${files}`)

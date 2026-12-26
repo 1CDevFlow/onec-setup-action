@@ -13,6 +13,7 @@ interface IOnecTools {
 export abstract class OnecTool implements IOnecTools {
   CACHE_KEY_PREFIX = 'setup'
   INSTALLER_CACHE_PRIMARY_KEY = 'installer'
+  installerDirectory?: string
 
   abstract INSTALLED_CACHE_PRIMARY_KEY: string
   abstract cache_: string[]
@@ -23,8 +24,12 @@ export abstract class OnecTool implements IOnecTools {
   abstract install(): Promise<void>
   abstract download(): Promise<void>
 
+  getDefaultInstallerDirectory(): string {
+    return `/tmp/${this.INSTALLER_CACHE_PRIMARY_KEY}/${this.INSTALLED_CACHE_PRIMARY_KEY}`
+  }
+
   getInstallersPath(): string {
-    return `/tmp/${this.INSTALLER_CACHE_PRIMARY_KEY}`
+    return `${this.installerDirectory ?? this.getDefaultInstallerDirectory()}/distribution`
   }
 
   computeInstalledKey(): string {

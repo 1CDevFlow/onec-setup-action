@@ -4,6 +4,7 @@ import * as tools from './tools'
 import { CacheManager } from './tools/cacheManager'
 import { PathManager } from './tools/pathManager'
 import { logger } from './onegetjs/logger'
+import { createTempDirectory, removeTempPath } from './temp'
 
 export async function run(): Promise<void> {
   const type = core.getInput('type')
@@ -62,26 +63,35 @@ export async function run(): Promise<void> {
     return
   }
 
-  if (useCacheDistr) {
-    installerRestoredKey = await cacheManager.restoreInstaller(
-      installer.computeInstallerKey(),
-      [installer.getInstallersPath()]
-    )
-    installerRestored = installerRestoredKey !== undefined
-  }
-
-  if (!installerRestored) {
-    await installer.download()
-    logger.info('Installer downloaded')
-    if (useCacheDistr) {
-      await cacheManager.saveInstaller(installer.computeInstallerKey(), [
-        installer.getInstallersPath()
-      ])
-      logger.info('Installer cached')
+  const defaultDirectory = installer.getDefaultInstallerDirectory()
+  const directory = await createTempDirectory(defaultDirectory)
+  installer.installerDirectory = directory
+  // The cache version depends on the distribution path.
+  const cacheInstaller = useCacheDistr && directory === defaultDirectory
+  try {
+    if (cacheInstaller) {
+      installerRestoredKey = await cacheManager.restoreInstaller(
+        installer.computeInstallerKey(),
+        [installer.getInstallersPath()]
+      )
+      installerRestored = installerRestoredKey !== undefined
     }
-  }
 
-  await installer.install()
+    if (!installerRestored) {
+      await installer.download()
+      logger.info('Installer downloaded')
+      if (cacheInstaller) {
+        await cacheManager.saveInstaller(installer.computeInstallerKey(), [
+          installer.getInstallersPath()
+        ])
+        logger.info('Installer cached')
+      }
+    }
+
+    await installer.install()
+  } finally {
+    await removeTempPath(directory)
+  }
   logger.info('Installing success')
   await pathManager.addExecutablesToPath(
     installer.cache_[0],
