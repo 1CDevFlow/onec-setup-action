@@ -10,6 +10,7 @@ import * as filter from './filter'
 import process from 'process'
 import path from 'path'
 import * as io from '@actions/io'
+import { createTempDirectory, removeTempPath } from '../temp'
 import { unpackFiles } from '../unpacker'
 import { logger } from './logger'
 
@@ -132,19 +133,23 @@ export async function downloadRelease(
   unpack = false,
   downloadTimeout?: number
 ): Promise<void> {
+  await io.mkdirP(destination)
   const downloadDestination = unpack
-    ? path.resolve('tmp', '__downloads__')
+    ? await createTempDirectory(path.resolve(destination, '..', 'downloads'))
     : destination
 
-  io.mkdirP(downloadDestination)
-  io.mkdirP(destination)
+  try {
+    const oneGet = new OneGet(downloadDestination, { downloadTimeout })
+    await oneGet.auth()
+    const version = await oneGet.versionInfo(release.project, release.version)
+    const artifacts = await oneGet.download(version, release)
 
-  const oneGet = new OneGet(downloadDestination, { downloadTimeout })
-  await oneGet.auth()
-  const version = await oneGet.versionInfo(release.project, release.version)
-  const artifacts = await oneGet.download(version, release)
-
-  if (unpack) {
-    await unpackFiles(artifacts, destination)
+    if (unpack) {
+      await unpackFiles(artifacts, destination)
+    }
+  } finally {
+    if (unpack) {
+      await removeTempPath(downloadDestination)
+    }
   }
 }
